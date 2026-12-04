@@ -1,0 +1,20 @@
+name: README screenshot
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'src/concert_posters/**'
+      - 'scripts/screenshot_server.py'
+      - '.readme-screenshot.yml'
+      - '.github/workflows/readme-screenshot.yml'
+      - 'pyproject.toml'
+jobs:
+  screenshot:
+    permissions:
+      contents: write
+    uses: CampAsAChamp/readme-screenshot/.github/workflows/capture-and-commit.yml@v1.1.4
+    with:
+      readme_screenshot_ref: v1.1.4
+      install_consumer_deps: false
+      file_pattern: docs/poster-editor.png

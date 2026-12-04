@@ -1,0 +1,15 @@
+version: 1
+output: docs/poster-editor.png
+server:
+  build: python -m pip install .
+  start: python scripts/screenshot_server.py {port}
+  health_url: "http://127.0.0.1:{port}/api/library"
+capture:
+  viewport: { width: 1360, height: 880 }
+  target: { type: viewport }
+theme:
+  modes: [default]
+blend:
+  enabled: false
+commit:
+  message: "docs: refresh poster editor screenshot"

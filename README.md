@@ -3,6 +3,8 @@
 Makes Plex posters for concerts that have no metadata, like the random
 downloads in a `concerts/Untagged/` folder.
 
+![Concert poster editor showing the concert library, an Afterglow poster, and template settings](docs/poster-editor.png)
+
 For each concert it writes, next to the video:
 
 - **`poster.jpg`** (1000×1500): a cinematic poster with the artist's photo
