@@ -110,6 +110,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    # Windows consoles/pipes may not be UTF-8; never crash printing "Sigur Rós".
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
     root = Path(args.folder)
     if not root.is_dir():
         print(f"error: {root} is not a folder", file=sys.stderr)

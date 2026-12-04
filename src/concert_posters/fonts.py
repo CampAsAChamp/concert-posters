@@ -1,4 +1,4 @@
-"""Find good-looking fonts on Linux (Docker) or macOS, with safe fallbacks.
+"""Find good-looking fonts on Linux (Docker), macOS or Windows, with safe fallbacks.
 
 Override with FONT_TITLE / FONT_TEXT (path to a .ttf/.otf/.ttc).
 """
@@ -14,15 +14,23 @@ from pathlib import Path
 
 from PIL import ImageFont
 
-# (source, value, ttc style): source "fc" asks fontconfig for a family, "path" is a file.
+WIN_FONTS = str(Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts")
+
+# (source, value, style):
+#   "fc"   asks fontconfig for a family (Linux)
+#   "path" is a font file; style picks a face inside a .ttc collection
+#   "var"  is a variable font file; style is the named instance (e.g. "Bold Condensed")
 TITLE_CANDIDATES = [
     ("fc", "Roboto Condensed:style=Bold", None),
     ("path", "/usr/share/fonts/truetype/roboto/unhinted/RobotoCondensed-Bold.ttf", None),
     ("path", "/System/Library/Fonts/Supplemental/DIN Condensed Bold.ttf", None),
     ("path", "/System/Library/Fonts/Avenir Next Condensed.ttc", "Bold"),
+    ("var", str(Path(WIN_FONTS) / "bahnschrift.ttf"), "Bold Condensed"),
     ("path", "/System/Library/Fonts/Supplemental/Impact.ttf", None),
+    ("path", str(Path(WIN_FONTS) / "impact.ttf"), None),
     ("fc", "DejaVu Sans:style=Bold", None),
     ("path", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", None),
+    ("path", str(Path(WIN_FONTS) / "arialbd.ttf"), None),
 ]
 TEXT_CANDIDATES = [
     ("fc", "Roboto:style=Medium", None),
@@ -30,8 +38,11 @@ TEXT_CANDIDATES = [
     ("path", "/usr/share/fonts/truetype/roboto/unhinted/Roboto-Medium.ttf", None),
     ("path", "/System/Library/Fonts/Avenir Next.ttc", "Medium"),
     ("path", "/System/Library/Fonts/HelveticaNeue.ttc", "Medium"),
+    ("path", str(Path(WIN_FONTS) / "seguisb.ttf"), None),  # Segoe UI Semibold
+    ("path", str(Path(WIN_FONTS) / "segoeui.ttf"), None),
     ("fc", "DejaVu Sans:style=Book", None),
     ("path", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", None),
+    ("path", str(Path(WIN_FONTS) / "arial.ttf"), None),
 ]
 
 
@@ -39,11 +50,15 @@ TEXT_CANDIDATES = [
 class FontRef:
     path: str | None  # None means Pillow's built-in font
     index: int = 0
+    variation: bytes | None = None  # named instance of a variable font
 
     def at(self, size: int) -> ImageFont.FreeTypeFont:
         if self.path is None:
             return ImageFont.load_default(size)
-        return ImageFont.truetype(self.path, size, index=self.index)
+        font = ImageFont.truetype(self.path, size, index=self.index)
+        if self.variation:
+            font.set_variation_by_name(self.variation)
+        return font
 
 
 def _fc_match(pattern: str) -> FontRef | None:
@@ -76,6 +91,18 @@ def _ttc_index(path: str, style: str) -> int | None:
     return None
 
 
+def _variation(path: str, name: str) -> bytes | None:
+    """The exact instance name as the font spells it, or None if it isn't there."""
+    try:
+        names = ImageFont.truetype(path, 20).get_variation_names()
+    except (OSError, ValueError):  # not a variable font, or FreeType without variation support
+        return None
+    for found in names:
+        if found.decode(errors="ignore").lower() == name.lower():
+            return found
+    return None
+
+
 def _resolve(env_var: str, candidates: list) -> FontRef:
     override = os.environ.get(env_var)
     if override and Path(override).is_file():
@@ -85,9 +112,15 @@ def _resolve(env_var: str, candidates: list) -> FontRef:
             ref = _fc_match(value)
             if ref:
                 return ref
-        elif Path(value).is_file():
-            if style is None:
-                return FontRef(value)
+        elif not Path(value).is_file():
+            continue
+        elif source == "var":
+            found = _variation(value, style)
+            if found:
+                return FontRef(value, variation=found)
+        elif style is None:
+            return FontRef(value)
+        else:
             index = _ttc_index(value, style)
             if index is not None:
                 return FontRef(value, index)

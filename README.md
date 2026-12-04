@@ -49,6 +49,21 @@ Change `/Volumes/media` to wherever the share mounts.
 uv run --directory ~/Documents/personal_repos/concert-posters concert-posters /Volumes/media/concerts/Untagged
 ```
 
+### On Windows, against the SMB share
+
+In PowerShell, install ffmpeg and uv, then open a new terminal so the PATH updates:
+
+```powershell
+winget install Gyan.FFmpeg astral-sh.uv
+```
+
+```powershell
+uv run --directory .\concert-posters concert-posters "\\truenas\media\concerts\Untagged" --dry-run
+```
+
+Change `\\truenas\media` to your share path or mapped drive (for example
+`Z:\concerts\Untagged`), and drop `--dry-run` once the preview looks right.
+
 ### On TrueNAS, with Docker
 
 Once CI has published the image:
@@ -88,6 +103,8 @@ The tool picks the first font it finds:
 - **Docker:** Roboto Condensed Bold for the artist and Roboto Medium for the
   rest (via fontconfig). Falls back to DejaVu Sans.
 - **macOS:** DIN Condensed Bold and Avenir Next Medium.
+- **Windows:** Bahnschrift Bold Condensed (the built-in variable font) and
+  Segoe UI Semibold. Falls back to Impact and Arial.
 
 To use your own, set `FONT_TITLE` / `FONT_TEXT` to a `.ttf`, `.otf` or `.ttc` path.
 
