@@ -144,13 +144,14 @@ def _draw_tracked(draw: ImageDraw.ImageDraw, cx: float, baseline: float, text: s
 
 # ---------- public API ----------
 
-def render_poster(image: Image.Image, name: ConcertName) -> Image.Image:
+def render_poster(image: Image.Image, name: ConcertName, *, accent: tuple[int, int, int] | None = None,
+                  title_size: int = 200, grain: bool = True) -> Image.Image:
     w, h = POSTER_SIZE
     base = cover(image.convert("RGB"), POSTER_SIZE)
-    accent = accent_color(base)
+    accent = accent or accent_color(base)
 
     title_ref, text_ref = title_font(), text_font()
-    artist_size, artist_lines = fit_lines(name.artist.upper(), title_ref, 200, 72, 3, tracking_em=0.02)
+    artist_size, artist_lines = fit_lines(name.artist.upper(), title_ref, title_size, 72, 3, tracking_em=0.02)
     artist_font = title_ref.at(artist_size)
     artist_cap = _cap_height(artist_font)
     artist_gap = round(artist_cap * 0.3)
@@ -204,18 +205,23 @@ def render_poster(image: Image.Image, name: ConcertName) -> Image.Image:
     out = base.convert("RGBA")
     out.alpha_composite(shadow)
     out.alpha_composite(layer)
-    return _grain(out.convert("RGB"))
+    result = out.convert("RGB")
+    return _grain(result) if grain else result
 
 
 def render_fanart(frame: Image.Image) -> Image.Image:
     return cover(frame.convert("RGB"), FANART_SIZE, focus_y=0.5)
 
 
+def encode_jpeg(img, target, source: str) -> None:
+    img.save(target, "JPEG", quality=92, optimize=True, progressive=True,
+             comment=MARKER + b" source=" + source.encode())
+
+
 def save_jpeg(img: Image.Image, path: Path, source: str) -> None:
     """Write atomically and tag the file so later runs know we made it."""
     tmp = path.with_name(f".{path.name}.tmp")
-    img.save(tmp, "JPEG", quality=92, optimize=True, progressive=True,
-             comment=MARKER + b" source=" + source.encode())
+    encode_jpeg(img, tmp, source)
     os.replace(tmp, path)
 
 

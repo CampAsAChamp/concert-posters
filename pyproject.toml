@@ -8,13 +8,18 @@ version = "0.1.0"
 description = "Generate Plex posters for concerts that have no metadata"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = ["Pillow>=10.4"]
+dependencies = [
+    "flask>=3.1.3",
+    "Pillow>=10.4",
+    "waitress>=3.0.2",
+]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6"]
 
 [project.scripts]
 concert-posters = "concert_posters.cli:main"
+concert-posters-web = "concert_posters.web:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -25,3 +30,6 @@ testpaths = ["tests"]
 [tool.ruff]
 line-length = 120
 target-version = "py311"
+
+[tool.setuptools.package-data]
+concert_posters = ["static/*"]

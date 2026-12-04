@@ -9,3 +9,4 @@ build/
 
 docker/certs/*
 !docker/certs/.gitkeep
+.env

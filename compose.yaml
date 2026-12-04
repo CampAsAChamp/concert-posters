@@ -1,0 +1,16 @@
+services:
+  concert-posters:
+    image: ghcr.io/campasachamp/concert-posters:latest
+    entrypoint: ["concert-posters-web"]
+    restart: unless-stopped
+    user: "${APP_UID:-568}:${APP_GID:-568}"
+    environment:
+      CONCERTS_DIR: "${CONCERTS_DIR:-/concerts}"
+    volumes:
+      - type: bind
+        source: "${CONCERTS_HOST_PATH:-/mnt/tank/media/concerts/Untagged}"
+        target: "${CONCERTS_DIR:-/concerts}"
+        bind:
+          create_host_path: false
+    ports:
+      - "${WEB_PORT:-8080}:8080"

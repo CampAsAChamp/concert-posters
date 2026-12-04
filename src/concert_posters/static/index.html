@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Concert Posters</title>
+    <link rel="stylesheet" href="/static/studio.css" />
+    <script defer src="/static/studio.js"></script>
+  </head>
+  <body>
+    <header><span class="mark" aria-hidden="true">▥</span> Concert Posters</header>
+    <main>
+      <aside>
+        <div class="row">
+          <h2>Concert library</h2>
+          <button id="refresh">Refresh</button>
+        </div>
+        <label for="filter">Show</label
+        ><select id="filter">
+          <option>All concerts</option>
+          <option>Missing posters</option>
+        </select>
+        <nav id="library" aria-label="Concert library"></nav>
+      </aside>
+      <section aria-label="Poster editor">
+        <div class="row">
+          <h1 id="title">Poster studio</h1>
+          <span id="badge"></span>
+        </div>
+        <p id="filename"></p>
+        <div class="workspace">
+          <div class="stage">
+            <img hidden id="art" alt="Concert poster" /><span id="placeholder"
+              >Select a concert to view its poster.</span
+            >
+          </div>
+          <form id="settings">
+            <fieldset disabled>
+              <legend>Poster template</legend>
+              <label for="source">Artwork source</label
+              ><select id="source">
+                <option value="auto">Artist photo or best frame</option>
+                <option value="frame">Choose a video frame</option>
+              </select>
+              <div id="seek" hidden>
+                <label for="position">Video position · <output id="percent">50%</output></label
+                ><input type="range" id="position" min="1" max="99" value="50" />
+              </div>
+              <label for="size">Artist lettering</label
+              ><select id="size">
+                <option value="120">Small</option>
+                <option value="160">Medium</option>
+                <option value="200" selected>Large</option>
+              </select>
+              <label for="mode">Accent color</label
+              ><select id="mode">
+                <option>From artwork</option>
+                <option>Custom</option>
+              </select>
+              <input hidden type="color" id="accent" value="#e8c480" aria-label="Custom accent color" />
+              <label class="check"><input type="checkbox" id="grain" checked /> Film grain</label>
+              <button type="submit" class="primary" id="preview">Generate preview</button>
+              <button type="button" id="save" disabled>Save poster</button>
+            </fieldset>
+          </form>
+        </div>
+        <p id="message" role="status" aria-live="polite"></p>
+      </section>
+    </main>
+  </body>
+</html>
