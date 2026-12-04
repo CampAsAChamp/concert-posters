@@ -64,6 +64,33 @@ uv run --directory .\concert-posters concert-posters "\\truenas\media\concerts\U
 Change `\\truenas\media` to your share path or mapped drive (for example
 `Z:\concerts\Untagged`), and drop `--dry-run` once the preview looks right.
 
+### On Windows, in WSL
+
+WSL doesn't mount network shares by itself. Mount it with the login Windows
+already has (rerun after `wsl --shutdown` or a reboot):
+
+```bash
+sudo mkdir -p /mnt/media
+sudo mount -t drvfs '\\truenas\media' /mnt/media
+```
+
+A mapped drive works too: `sudo mount -t drvfs Z: /mnt/z`.
+
+Install the tools inside WSL, and clone the repo into your WSL home (`~/`), not
+under `/mnt/c`:
+
+```bash
+sudo apt install ffmpeg fontconfig fonts-roboto-unhinted fonts-dejavu-core
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+```bash
+uv run --directory ~/concert-posters concert-posters /mnt/media/concerts/Untagged --dry-run
+```
+
+WSL counts as Linux, so it uses the same Roboto fonts as Docker, not the
+Windows ones.
+
 ### On TrueNAS, with Docker
 
 Once CI has published the image:
@@ -100,7 +127,7 @@ it loads the new posters.
 
 The tool picks the first font it finds:
 
-- **Docker:** Roboto Condensed Bold for the artist and Roboto Medium for the
+- **Docker / Linux / WSL:** Roboto Condensed Bold for the artist and Roboto Medium for the
   rest (via fontconfig). Falls back to DejaVu Sans.
 - **macOS:** DIN Condensed Bold and Avenir Next Medium.
 - **Windows:** Bahnschrift Bold Condensed (the built-in variable font) and
