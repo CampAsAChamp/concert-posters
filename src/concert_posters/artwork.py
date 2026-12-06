@@ -53,6 +53,28 @@ def pick_picture(results: list[dict], artist: str) -> str | None:
     return None
 
 
+def alternate_pictures(artist: str, timeout: float = 5.0) -> list[str]:
+    query = urllib.parse.urlencode({"s": artist})
+    try:
+        raw = _get("https://www.theaudiodb.com/api/v1/json/123/search.php?" + query, timeout)
+        for entry in json.loads(raw).get("artists") or []:
+            if normalize(artist) != normalize(entry.get("strArtist", "")):
+                continue
+            fields = ("strArtistThumb", "strArtistFanart", "strArtistFanart2", "strArtistFanart3", "strArtistFanart4")
+            return list(dict.fromkeys(entry[field] for field in fields if entry.get(field)))
+    except (OSError, ValueError):
+        pass
+    return []
+
+
+def load_picture(url: str, timeout: float = 10.0) -> Image.Image | None:
+    try:
+        img = Image.open(io.BytesIO(_get(url, timeout))).convert("RGB")
+    except (OSError, ValueError):
+        return None
+    return img if min(img.size) >= MIN_IMAGE_SIDE else None
+
+
 def artist_photo(artist: str, timeout: float = 10.0) -> Image.Image | None:
     """Return the artist's photo, or None if there's no confident match."""
     try:
@@ -60,9 +82,6 @@ def artist_photo(artist: str, timeout: float = 10.0) -> Image.Image | None:
         url = pick_picture(json.loads(raw).get("data", []), artist)
         if not url:
             return None
-        img = Image.open(io.BytesIO(_get(url, timeout))).convert("RGB")
+        return load_picture(url, timeout)
     except (OSError, ValueError):
         return None
-    if min(img.size) < MIN_IMAGE_SIDE:
-        return None
-    return img

@@ -1,4 +1,5 @@
 const $ = (id) => document.getElementById(id);
+let gallery = null, picture = 0, pictureCount = 0;
 let concerts = [],
   selected = null,
   token = null,
@@ -21,6 +22,8 @@ async function api(url, body) {
   return data;
 }
 function controls() {
+  $("pictures").hidden = pictureCount < 2 || $("source").value !== "auto";
+  $("picture-count").textContent = `Picture ${picture + 1} of ${pictureCount}`;
   $("refresh").disabled = $("filter").disabled = busy;
   $("settings").querySelector("fieldset").disabled = busy || !selected;
   $("save").disabled = busy || !token || selected?.status === "Custom";
@@ -46,6 +49,8 @@ function select(item) {
   clearTimeout(timer);
   generation++;
   queued = false;
+  gallery = null;
+  picture = pictureCount = 0;
   selected = item || null;
   token = null;
   $("title").textContent = item?.artist || "Poster studio";
@@ -123,18 +128,25 @@ async function renderLatest() {
     const options = template();
     const result = await api("/api/preview/" + encodeURIComponent(selected.label), {
       ...options,
+      picture,
+      gallery,
       accent: options.mode === "Custom" ? options.accent : null,
       source: $("source").value,
       position: Number($("position").value),
     });
     if (version !== generation) return;
+    if ($("source").value === "auto") {
+      gallery = result.token;
+      picture = result.picture;
+      pictureCount = result.pictureCount;
+    }
     token = result.token;
     $("art").src = "/api/draft/" + token;
     $("art").hidden = false;
     $("placeholder").hidden = true;
     $("message").textContent =
       "Preview from " +
-      (result.source === "deezer" ? "artist photo." : "video frame.") +
+      (result.source !== "frame" ? "artist photo." : "video frame.") +
       (selected.status === "Custom" ? " Your existing poster is protected." : " Ready to save.");
   } catch (error) {
     if (version === generation) $("message").textContent = error.message;
@@ -148,6 +160,12 @@ $("settings").onsubmit = (event) => {
   event.preventDefault();
   schedulePreview();
 };
+function changePicture(offset) {
+  picture = (picture + offset + pictureCount) % pictureCount;
+  schedulePreview();
+}
+$("previous").onclick = () => changePicture(-1);
+$("next").onclick = () => changePicture(1);
 $("save").onclick = () =>
   run(async () => {
     const label = selected.label;

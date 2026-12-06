@@ -43,6 +43,11 @@
                 <option value="auto">Artist photo or best frame</option>
                 <option value="frame">Choose a video frame</option>
               </select>
+              <div id="pictures" hidden>
+                <button type="button" id="previous" aria-label="Previous artist picture">←</button>
+                <output id="picture-count"></output>
+                <button type="button" id="next" aria-label="Next artist picture">→</button>
+              </div>
               <div id="seek" hidden>
                 <label for="position">Video position · <output id="percent">50%</output></label
                 ><input type="range" id="position" min="1" max="99" value="50" />

@@ -5,6 +5,7 @@ import os
 import secrets
 import tempfile
 from collections import OrderedDict
+from functools import lru_cache
 from pathlib import Path
 from threading import Lock
 
@@ -13,7 +14,7 @@ from PIL import ImageColor
 from waitress import serve
 from werkzeug.exceptions import HTTPException
 
-from .artwork import artist_photo
+from .artwork import alternate_pictures, artist_photo, load_picture
 from .cli import discover
 from .media import MediaError, best_frame, extract_frame, probe_duration
 from .poster import encode_jpeg, is_generated, render_poster
@@ -39,6 +40,29 @@ def create_app(root):
     root = Path(root).resolve()
     drafts = OrderedDict()
     lock = Lock()
+
+    # Reuse the source pixels while the user adjusts the template.
+    @lru_cache(maxsize=2)
+    def frame_at(video, video_revision, position):
+        if position is None:
+            return best_frame(video).image
+        duration = probe_duration(video)
+        if not duration:
+            abort(422, "Could not determine video length.")
+        return extract_frame(video, duration * position / 100)
+
+    @lru_cache(maxsize=2)
+    def photo(artist, url):
+        image = load_picture(url) if url else artist_photo(artist)
+        if image is None:
+            raise LookupError
+        return image
+
+    def available_photo(artist, url=None):
+        try:
+            return photo(artist, url)
+        except LookupError:
+            return None
 
     def library():
         if not root.is_dir():
@@ -97,28 +121,51 @@ def create_app(root):
                 raise ValueError
         except (AttributeError, TypeError, ValueError):
             abort(400, "Invalid accent color.")
-        image = artist_photo(item.name.artist) if source == "auto" else None
-        if image is not None:
-            source = "deezer"
-        elif source == "auto":
-            image = best_frame(item.video).image
-            source = "frame"
+        pictures = []
+        index = opts.get("picture", 0)
+        if type(index) is not int or index < 0:
+            abort(400, "Invalid picture number.")
+        if source == "auto":
+            gallery = opts.get("gallery")
+            if gallery is None:
+                image = available_photo(item.name.artist)
+                pictures = ([None] if image is not None else []) + alternate_pictures(item.name.artist)
+            else:
+                with lock:
+                    draft = drafts.get(gallery) if isinstance(gallery, str) else None
+                if not draft or draft[0] != label:
+                    abort(410, "Picture selection expired. Select the concert again.")
+                pictures = list(draft[3])
+                image = None
+            if gallery is None and index != 0:
+                abort(400, "Generate the first preview before selecting a picture.")
+            if index >= max(1, len(pictures)):
+                abort(400, "Invalid picture number.")
+            while pictures:
+                url = pictures[index]
+                if image is None:
+                    image = available_photo(item.name.artist, url)
+                if image is not None:
+                    source = "theaudiodb" if url else "deezer"
+                    break
+                pictures.pop(index)
+                index = min(index, max(0, len(pictures) - 1))
+            if image is None:
+                image = frame_at(item.video, revision(item.video), None)
+                source = "frame"
         else:
             position = opts.get("position", 50)
             if type(position) is not int or not 1 <= position <= 99:
                 abort(400, "Choose a position between 1 and 99 percent.")
-            duration = probe_duration(item.video)
-            if not duration:
-                abort(422, "Could not determine video length.")
-            image = extract_frame(item.video, duration * position / 100)
+            image = frame_at(item.video, revision(item.video), position)
         buffer = io.BytesIO()
         encode_jpeg(render_poster(image, item.name, accent=accent, title_size=size, grain=grain), buffer, source)
         token = secrets.token_urlsafe(24)
         with lock:
-            drafts[token] = (label, previous, buffer.getvalue())
+            drafts[token] = (label, previous, buffer.getvalue(), pictures)
             if len(drafts) > 16:
                 drafts.popitem(last=False)
-        return jsonify(token=token, source=source)
+        return jsonify(token=token, source=source, picture=index, pictureCount=len(pictures))
 
     @app.get("/api/draft/<token>")
     def draft(token):
@@ -133,7 +180,7 @@ def create_app(root):
         with lock:
             if token not in drafts:
                 abort(410, "Preview expired. Generate it again.")
-            label, previous, data = drafts[token]
+            label, previous, data, _ = drafts[token]
             path = selected(label).poster
             if revision(path) != previous or status(path) == "Custom":
                 abort(409, "Poster changed or is custom artwork. Refresh the library.")

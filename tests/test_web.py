@@ -8,6 +8,8 @@ def test_preview_save_and_regenerate(tmp_path, monkeypatch):
     folder.mkdir()
     (folder / "concert.mp4").touch()
     monkeypatch.setattr(web, "artist_photo", lambda _: Image.new("RGB", (600, 600), "navy"))
+    monkeypatch.setattr(web, "alternate_pictures", lambda _: ["alternate"])
+    monkeypatch.setattr(web, "load_picture", lambda _: Image.new("RGB", (600, 600), "red"))
     client = web.create_app(tmp_path).test_client()
     path = folder / "poster.jpg"
     assert client.get("/api/library").json[0]["status"] == "Missing"
@@ -18,6 +20,10 @@ def test_preview_save_and_regenerate(tmp_path, monkeypatch):
         return response.json["token"]
 
     first, stale = preview(), preview()
+    alternate = client.post(f"/api/preview/{folder.name}", json={"gallery": first, "picture": 1}).json
+    assert (alternate["source"], alternate["picture"], alternate["pictureCount"]) == ("theaudiodb", 1, 2)
+    assert client.get(f"/api/draft/{first}").data != client.get("/api/draft/" + alternate["token"]).data
+    first = alternate["token"]
     image = client.get(f"/api/draft/{first}").data
     assert not path.exists()
     assert client.post(f"/api/save/{first}", json={}).status_code == 200

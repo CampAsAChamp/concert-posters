@@ -202,3 +202,14 @@ input[type="range"] {
     max-height: 50vh;
   }
 }
+
+#pictures:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#pictures button {
+  width: 44px;
+  min-height: 44px;
+}
