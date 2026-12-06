@@ -24,10 +24,6 @@ header {
   font-weight: 700;
   letter-spacing: -0.05em;
 }
-.mark {
-  color: #d3f378;
-  font-size: 32px;
-}
 main {
   display: grid;
   grid-template-columns: minmax(230px, 28%) 1fr;
