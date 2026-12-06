@@ -4,6 +4,8 @@ let concerts = [],
   token = null,
   busy = false;
 
+let generation = 0, timer, rendering = false, queued = false;
+
 async function api(url, body) {
   const options =
     body === undefined
@@ -41,6 +43,9 @@ function visible() {
   return concerts.filter((c) => $("filter").selectedIndex === 0 || c.status === "Missing");
 }
 function select(item) {
+  clearTimeout(timer);
+  generation++;
+  queued = false;
   selected = item || null;
   token = null;
   $("title").textContent = item?.artist || "Poster studio";
@@ -49,7 +54,7 @@ function select(item) {
   $("message").textContent = item?.status === "Custom" ? "Your existing poster is protected." : "";
   const existing = item && item.status !== "Missing";
   $("placeholder").hidden = !!existing;
-  $("placeholder").textContent = item ? "Generate a preview for this concert." : "No concert selected.";
+  $("placeholder").textContent = item ? "Preparing preview…" : "No concert selected.";
   $("art").hidden = !existing;
   if (existing) $("art").src = "/api/current/" + encodeURIComponent(item.label) + "?v=" + Date.now();
   const list = $("library");
@@ -66,6 +71,7 @@ function select(item) {
   }
   if (!list.children.length) list.textContent = concerts.length ? "No missing posters." : "No concerts found.";
   controls();
+  if (item && !existing) schedulePreview();
 }
 async function refresh() {
   concerts = await api("/api/library");
@@ -90,17 +96,29 @@ function showFields() {
 }
 $("settings").oninput = () => {
   showFields();
-  token = null;
-  controls();
-  $("message").textContent = "Generate a preview to see these changes.";
+  schedulePreview();
   try {
     localStorage.setItem("poster-template", JSON.stringify(template()));
   } catch {}
 };
-$("settings").onsubmit = (e) => {
-  e.preventDefault();
-  run(async () => {
-    token = null;
+function schedulePreview() {
+  clearTimeout(timer);
+  generation++;
+  token = null;
+  queued = false;
+  controls();
+  $("message").textContent = "Updating preview…";
+  timer = setTimeout(() => {
+    queued = true;
+    renderLatest();
+  }, 250);
+}
+async function renderLatest() {
+  if (rendering || !queued) return;
+  rendering = true;
+  queued = false;
+  const version = generation;
+  try {
     $("message").textContent = "Rendering preview…";
     const options = template();
     const result = await api("/api/preview/" + encodeURIComponent(selected.label), {
@@ -109,6 +127,7 @@ $("settings").onsubmit = (e) => {
       source: $("source").value,
       position: Number($("position").value),
     });
+    if (version !== generation) return;
     token = result.token;
     $("art").src = "/api/draft/" + token;
     $("art").hidden = false;
@@ -117,7 +136,17 @@ $("settings").onsubmit = (e) => {
       "Preview from " +
       (result.source === "deezer" ? "artist photo." : "video frame.") +
       (selected.status === "Custom" ? " Your existing poster is protected." : " Ready to save.");
-  });
+  } catch (error) {
+    if (version === generation) $("message").textContent = error.message;
+  } finally {
+    rendering = false;
+    controls();
+    if (queued) renderLatest();
+  }
+}
+$("settings").onsubmit = (event) => {
+  event.preventDefault();
+  schedulePreview();
 };
 $("save").onclick = () =>
   run(async () => {
